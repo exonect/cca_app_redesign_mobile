@@ -135,8 +135,11 @@ const SLOT: Record<string, string> = {
   fiber: 'fiber', fibre: 'fiber', fibers: 'fiber', fibres: 'fiber',
 }
 const fold = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
-/** Master name -> material key: its slot ("FLYASH" -> fly_ash), else "mineral:<name>". */
+// "NA" is an answer on a project (no mineral admixture), never a material (UAT, 1 Dec 2026).
+const NOT_A_MINERAL = new Set(['na', 'nil', 'none', 'null', 'notapplicable'])
+/** Master name -> material key: its slot ("FLYASH" -> fly_ash), else "mineral:<name>"; null for NA. */
 export function mineralKey(name: string): string | null {
+  if (NOT_A_MINERAL.has(fold(name))) return null
   const slot = SLOT[fold(name)]
   if (slot) return slot
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40).replace(/_+$/, '')

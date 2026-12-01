@@ -1,5 +1,5 @@
 // Same design figures as the backend tests (tests/calc/test_calc.py).
-import { admixtureQty, analyse, cementitious, combine, cubeAverage, fp, gradingAverage, MATERIALS, mix, passingMap, strength, testDue, withBalance } from './calc'
+import { admixtureQty, analyse, cementitious, combine, cubeAverage, fp, gradingAverage, MATERIALS, mineralKey, mix, passingMap, strength, testDue, withBalance } from './calc'
 
 const CRUSHED = [['4.75', 30], ['2.36', 160], ['1.18', 220], ['0.6', 180], ['0.3', 190], ['0.15', 120], ['0.075', 70], ['pan', 30]]
   .map(([sieve, retained]) => ({ sieve: String(sieve), retained }))
@@ -96,5 +96,13 @@ describe('legacy parity', () => {
     const fiber = r.lines.find((l) => l.material === 'fiber')!
     expect([fiber.adjusted, fiber.batch, r.freeWc]).toEqual([0.9, 0.04, 0.38])
     expect(cementitious({ ...PALAVA, fiber: { ssd: '0.9' } })).toBe(420)
+  })
+})
+
+describe('mineralKey (UAT, 1 Dec 2026: NA is an answer on a project, never a material)', () => {
+  it('gives no key for NA style names, so the mix design and search leave them out', () => {
+    expect(['NA', 'Na', 'N/A', 'nil', 'None'].map(mineralKey)).toEqual([null, null, null, null, null])
+    expect(mineralKey('FLYASH')).toBe('fly_ash')
+    expect(mineralKey('NANOFINE')).toBe('mineral:nanofine')
   })
 })

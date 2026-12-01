@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import { useLookups } from '@/api/hooks'
+import { mineralKey } from '@/shared/calc'
 import { Banner, Button, Chips, Field, H2, MultiPicker, Picker, Small } from '@/ui/kit'
 import { color, font } from '@/ui/theme'
 
@@ -174,8 +175,8 @@ export function LookupMulti({ category, label, noun, value, onChange, error }: {
  */
 function MineralPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const q = useLookups('mineral_admixture')
-  const names = (q.data ?? []).map((l) => l.value)
-  const extra = value.filter((v) => !names.some((n) => n.toLowerCase() === v.toLowerCase()))
+  const names = (q.data ?? []).map((l) => l.value).filter((n) => mineralKey(n))  // NA is no mineral to search for
+  const extra = value.filter((v) => mineralKey(v) && !names.some((n) => n.toLowerCase() === v.toLowerCase()))
   return (
     <Field label="Mineral admixtures, any used" hint={q.isError ? 'This list could not be loaded. Close and open the criteria again.' : 'Trials that used at least one of these.'}>
       <MultiPicker label="Mineral admixtures" placeholder="Any mineral admixture" loading={q.isLoading} value={value} onChange={onChange}
