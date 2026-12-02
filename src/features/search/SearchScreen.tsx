@@ -139,7 +139,7 @@ export function SearchScreen() {
                 )
         }
         ListFooterComponent={ran && groups.length ? (
-          <Small>Search covers closed trials that met expectation and imported history. A trial matches when every criterion you set falls inside its tolerance.</Small>
+          <Small>Search covers trials that met expectation, in progress or closed, and imported history. A trial matches when every criterion you set falls inside its tolerance.</Small>
         ) : undefined}
       />
 

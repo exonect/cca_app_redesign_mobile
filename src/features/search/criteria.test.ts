@@ -1,7 +1,7 @@
 import { fieldErrorsByPath } from '@/api/errors'
 
 import {
-  badSieveCells, combinedGrading, countCriteria, criteriaChips, emptyCriteria, emptySieve, fromServer, mapServerErrors, readSieve, toRequest,
+  badSieveCells, combinedGrading, countCriteria, criteriaChips, emptyCriteria, emptySieve, fromServer, mapServerErrors, ownTrialsNote, readSieve, toRequest,
   validate, writeSieve,
 } from './criteria'
 
@@ -112,3 +112,12 @@ describe('server errors on the criteria', () => {
     expect(mapServerErrors({ grading: 'Send the all in grading as sieve and percent passing pairs.' }).grading).toEqual({})
   })
 })
+
+describe('ownTrialsNote (UAT, 2 Dec 2026: met trials found open or closed; values from the trial)', () => {
+  it('names the trial the measured values came from', () => {
+    expect(ownTrialsNote({ in_search: 1, in_progress: 0, below: 0, draft: 0, filled_from: 'WEST202610642701-01' })).toBe(
+      '1 trial of this project met expectation and can be found. W/C, cementitious, slump and strength come from its trial WEST202610642701-01, so its product shows when the rest matches.')
+    expect(ownTrialsNote({ in_search: 0, in_progress: 0, below: 0, draft: 0 })).toBe('This project has no trials yet, so the results come from other projects only.')
+  })
+})
+

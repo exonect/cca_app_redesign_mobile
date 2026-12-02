@@ -282,18 +282,19 @@ export function criteriaChips(c: Criteria): { text: string; label: string }[] {
   return chips
 }
 
-export type OwnTrials = { in_search: number; in_progress: number; below: number; draft: number }
+export type OwnTrials = { in_search: number; in_progress: number; below: number; draft: number; filled_from?: string }
 
-/** Where the picked project's own trials stand (UAT, 2 Dec 2026): search covers closed trials that met
- * expectation, so say plainly when the project's trials cannot show up. */
+/** Where the picked project's own trials stand (UAT, 2 Dec 2026): search covers trials that met expectation,
+ * open or closed. When one did, the measured values come from it so its product is found. */
 export function ownTrialsNote(t?: OwnTrials): string {
   if (!t) return ''
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`
+  const from = t.filled_from ? ` W/C, cementitious, slump and strength come from its trial ${t.filled_from}, so its product shows when the rest matches.` : ''
   const out: string[] = []
-  if (t.in_progress) out.push(`${n(t.in_progress, 'trial')} in progress`)
-  if (t.below) out.push(`${n(t.below, 'trial')} closed below expectation`)
+  if (t.in_progress) out.push(`${n(t.in_progress, 'trial')} in progress with no conclusion yet`)
+  if (t.below) out.push(`${n(t.below, 'trial')} below expectation`)
   if (t.draft) out.push(`${n(t.draft, 'draft trial')}`)
   if (!t.in_search && !out.length) return 'This project has no trials yet, so the results come from other projects only.'
-  const head = t.in_search ? `${n(t.in_search, 'closed trial')} of this project can be found` : 'None of this project\'s trials can be found yet'
-  return out.length ? `${head}; search skips its ${out.join(', ')}, as it covers closed trials that met expectation.` : `${head}.`
+  const head = t.in_search ? `${n(t.in_search, 'trial')} of this project met expectation and can be found` : 'None of this project\'s trials can be found yet'
+  return (out.length ? `${head}; search skips its ${out.join(', ')}, as it covers trials that met expectation.` : `${head}.`) + from
 }

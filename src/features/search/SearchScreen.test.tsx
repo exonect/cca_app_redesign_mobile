@@ -366,7 +366,7 @@ describe('fill from a project (UAT, 2 Dec 2026: status in the picker, where its 
     expect(await screen.findByText('Draft, no trials yet')).toBeTruthy()
     expect(screen.getByText('Trial in progress, 1 trial')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: /^RMC, .*Nagpur/ }))
-    expect(await screen.findByText(/^None of this project's trials can be found yet; search skips its 1 trial in progress/)).toBeTruthy()
+    expect(await screen.findByText(/^None of this project's trials can be found yet; search skips its 1 trial in progress with no conclusion yet/)).toBeTruthy()
     qc.clear()
   })
 })
