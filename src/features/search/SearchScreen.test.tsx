@@ -335,3 +335,33 @@ describe('cementitious content criterion (UAT, 27 Nov 2026: master list multi se
     qc.clear()
   })
 })
+
+describe('fill from a project (UAT, 2 Dec 2026: status in the picker, where its own trials stand)', () => {
+  beforeEach(() => mockApi.mockReset())
+
+  it('tells two projects of one SFDC apart and says why its trial is not found', async () => {
+    const base = { project_name: 'RMC', customer_name: 'ACC RMX LIMITED-NAGPUR', sfdc_no: '642701', region: null, ct: null }
+    const projects = [
+      { ...base, id: 'p-yav', city: { id: 1, value: 'Yavatmal' }, status: 'draft', status_label: 'Draft', trial_count: 0 },
+      { ...base, id: 'p-nag', city: { id: 2, value: 'Nagpur' }, status: 'trial_in_progress', status_label: 'Trial in progress', trial_count: 1 },
+    ]
+    mockApi.mockImplementation(async (path: string, opts?: { body?: Record<string, unknown> }) => {
+      if (path === '/lookups/') return []
+      if (path === '/projects/') return { count: 2, next: null, previous: null, results: projects }
+      if (path === '/search/' && opts?.body?.project === 'p-nag') {
+        return { criteria: { slump: '150' }, products: 0, trials: 0, results: [], project_trials: { in_search: 0, in_progress: 1, below: 0, draft: 0 } }
+      }
+      if (path === '/search/') return { criteria: {}, products: 0, trials: 0, results: [] }
+      throw new Error(`unexpected ${path}`)
+    })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+    await render(<QueryClientProvider client={qc}><SearchScreen /></QueryClientProvider>)
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose a project to search for' }))
+    expect(await screen.findByText('Draft, no trials yet')).toBeTruthy()
+    expect(screen.getByText('Trial in progress, 1 trial')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: /^RMC, .*Nagpur/ }))
+    expect(await screen.findByText(/^None of this project's trials can be found yet; search skips its 1 trial in progress/)).toBeTruthy()
+    qc.clear()
+  })
+})
+

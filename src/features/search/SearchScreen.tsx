@@ -16,15 +16,16 @@ import { projectPlace } from '@/features/projects/ProjectCard'
 import { Sheet } from '@/features/projects/Sheet'
 import { TabHeader } from '@/features/projects/TabHeader'
 
-import { countCriteria, criteriaChips, emptyCriteria, fromServer, mapServerErrors, toRequest, type Criteria } from './criteria'
+import { countCriteria, criteriaChips, emptyCriteria, fromServer, mapServerErrors, ownTrialsNote, toRequest, type Criteria, type OwnTrials } from './criteria'
 import { CriteriaSheet } from './CriteriaSheet'
 
-type SearchResponse = { criteria: Record<string, unknown>; products: number; trials: number; results: SearchGroup[] }
+type SearchResponse = { criteria: Record<string, unknown>; products: number; trials: number; results: SearchGroup[]; project_trials?: OwnTrials }
 const PREVIEW = 3
 const CHIP_LIMIT = 6
 
 export function SearchScreen() {
   const [project, setProject] = useState<ProjectListItem | null>(null)
+  const [own, setOwn] = useState<OwnTrials | undefined>()
   const [criteria, setCriteria] = useState<Criteria>(emptyCriteria())
   const [picking, setPicking] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -41,8 +42,9 @@ export function SearchScreen() {
     enabled: ran,
   })
   const prefill = useMutation({
-    mutationFn: (p: ProjectListItem) => api<Record<string, unknown>>('/search/criteria/', { query: { project: p.id } }),
-    onSuccess: (raw, p) => { setProject(p); setCriteria(fromServer(raw)); setAllChips(false) },
+    // The search call also says where the project's own trials stand (UAT, 2 Dec 2026).
+    mutationFn: (p: ProjectListItem) => api<SearchResponse>('/search/', { method: 'POST', body: { project: p.id } }),
+    onSuccess: (r, p) => { setProject(p); setOwn(r.project_trials); setCriteria(fromServer(r.criteria)); setAllChips(false) },
   })
   const { refreshing, onRefresh } = useRefresh(() => search.refetch())
   // A refused search (400) is about the criteria: show where, not Try again.
@@ -61,6 +63,7 @@ export function SearchScreen() {
           <Button title="Edit criteria" variant="tertiary" onPress={() => setEditing(true)} style={{ flexGrow: 0 }} />
         </View>
         {prefill.isPending ? <Loading label="Filling criteria" /> : null}
+        {project && own && !prefill.isPending ? <Small>{ownTrialsNote(own)}</Small> : null}
         {prefill.isError ? <ErrorState error={prefill.error} /> : null}
         {chips.length === 0 && !prefill.isPending ? (
           <View style={{ gap: 8 }}>
@@ -216,6 +219,8 @@ function ProjectPickerSheet({ open, onClose, onPick }: { open: boolean; onClose:
             style={({ pressed }) => ({ minHeight: 56, paddingVertical: 10, borderBottomWidth: 1, borderColor: color.divider, backgroundColor: pressed ? color.head : undefined, gap: 2 })}>
             <Strong>{p.project_name || 'Untitled project'}</Strong>
             <Small>{[projectPlace(p), p.sfdc_no && `SFDC ${p.sfdc_no}`].filter(Boolean).join(', ')}</Small>
+            {/* Status and trials, so two projects of one customer and SFDC can be told apart (UAT, 2 Dec 2026). */}
+            <Small>{`${p.status_label}, ${p.trial_count ? `${p.trial_count} trial${p.trial_count === 1 ? '' : 's'}` : 'no trials yet'}`}</Small>
           </Pressable>
         ))}
         {list.hasNextPage ? <Button title="Show more projects" variant="tertiary" busy={list.isFetchingNextPage} onPress={() => list.fetchNextPage()} /> : null}

@@ -281,3 +281,19 @@ export function criteriaChips(c: Criteria): { text: string; label: string }[] {
   if (combinedGrading(readSieve(c.sieve))) add('All in grading, exact', 'all in grading from the sieve analysis, exact to 2 decimals on every sieve')
   return chips
 }
+
+export type OwnTrials = { in_search: number; in_progress: number; below: number; draft: number }
+
+/** Where the picked project's own trials stand (UAT, 2 Dec 2026): search covers closed trials that met
+ * expectation, so say plainly when the project's trials cannot show up. */
+export function ownTrialsNote(t?: OwnTrials): string {
+  if (!t) return ''
+  const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`
+  const out: string[] = []
+  if (t.in_progress) out.push(`${n(t.in_progress, 'trial')} in progress`)
+  if (t.below) out.push(`${n(t.below, 'trial')} closed below expectation`)
+  if (t.draft) out.push(`${n(t.draft, 'draft trial')}`)
+  if (!t.in_search && !out.length) return 'This project has no trials yet, so the results come from other projects only.'
+  const head = t.in_search ? `${n(t.in_search, 'closed trial')} of this project can be found` : 'None of this project\'s trials can be found yet'
+  return out.length ? `${head}; search skips its ${out.join(', ')}, as it covers closed trials that met expectation.` : `${head}.`
+}
