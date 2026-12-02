@@ -30,12 +30,11 @@ export function SearchScreen() {
   const [picking, setPicking] = useState(false)
   const [editing, setEditing] = useState(false)
   const [allChips, setAllChips] = useState(false)
-  // Legacy: a search with no criteria listed every product.
-  const [listAll, setListAll] = useState(false)
 
   const request = useMemo(() => toRequest(criteria), [criteria])
   const n = countCriteria(request)
-  const ran = n > 0 || listAll
+  // A search needs at least one criterion (UAT, 2 Dec 2026); the old app listed every product for none.
+  const ran = n > 0
   const search = useQuery({
     queryKey: ['search', request],
     queryFn: () => api<SearchResponse>('/search/', { method: 'POST', body: request }),
@@ -67,8 +66,7 @@ export function SearchScreen() {
         {prefill.isError ? <ErrorState error={prefill.error} /> : null}
         {chips.length === 0 && !prefill.isPending ? (
           <View style={{ gap: 8 }}>
-            <Small>Pick a project to fill the criteria from its requirement, or set them yourself with Edit criteria.</Small>
-            {!listAll ? <Button title="List every product" variant="secondary" onPress={() => setListAll(true)} /> : null}
+            <Small>Select at least one criterion to see products: pick a project to fill them from its requirement, or set them yourself with Edit criteria.</Small>
           </View>
         ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -96,7 +94,7 @@ export function SearchScreen() {
                 {` from ${plural(search.data.trials, 'matching trial')}`}
               </>
             )}
-            {n === 0 ? ', no criteria, every product listed' : `, ${plural(n, 'criterion', 'criteria')} applied`}
+            {`, ${plural(n, 'criterion', 'criteria')} applied`}
           </Text>
         </View>
       ) : null}
@@ -147,7 +145,7 @@ export function SearchScreen() {
 
       <ProjectPickerSheet open={picking} onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); prefill.mutate(p) }} />
       <CriteriaSheet open={editing} initial={criteria} serverErrors={refused} onClose={() => setEditing(false)}
-        onApply={(c) => { setCriteria(c); setEditing(false); setAllChips(false); setListAll(false) }} />
+        onApply={(c) => { setCriteria(c); setEditing(false); setAllChips(false) }} />
     </View>
   )
 }

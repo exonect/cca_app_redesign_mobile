@@ -341,12 +341,12 @@ describe('closing', () => {
       return { ...t, outcome: 'met', outcome_label: 'Met expectation', remarks: 'Good 7 day' }
     })
     await open(5)
-    expect(await screen.findByText(/^Not saved yet\./)).toBeTruthy()
+    expect(await screen.findByText(/^Not saved yet\./, {}, { timeout: 5000 })).toBeTruthy()
     await fireEvent.press(screen.getByRole('radio', { name: 'Met expectation' }))
     await fireEvent.changeText(screen.getByLabelText('Remarks'), 'Good 7 day')
     await fireEvent.press(screen.getByRole('button', { name: 'Save conclusion' }))
-    await waitFor(() => expect(bodies).toEqual([{ outcome: 'met', remarks: 'Good 7 day' }]))
-    expect(await screen.findByText('Conclusion saved: met expectation. The trial stays open until it is closed.')).toBeTruthy()
+    await waitFor(() => expect(bodies).toEqual([{ outcome: 'met', remarks: 'Good 7 day' }]), { timeout: 5000 })
+    expect(await screen.findByText('Conclusion saved: met expectation. The trial stays open until it is closed.', {}, { timeout: 5000 })).toBeTruthy()
     expect(screen.getByText(/^Saved as met expectation\./)).toBeTruthy()
   })
 

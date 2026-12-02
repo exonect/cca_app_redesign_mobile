@@ -12,18 +12,24 @@ jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 1, full_
 
 const match = { id: 1, source: 'trial', trial: null, label: '', date: '2026-08-18', project: '', customer: '', free_wc: '0.38', cementitious: '420', dosage: '0.90', strength_28d: '52.80', restricted: true }
 
-it('lists every product with no criteria and hides other projects', async () => {
+it('shows no products without a criterion and hides other projects once searched (UAT, 2 Dec 2026)', async () => {
   mockApi.mockImplementation(async (path: string) => {
+    if (path === '/lookups/') return []
     if (path === '/search/') return { criteria: {}, products: 1, trials: 1, results: [{ product: 'Neutrol 585 V2', family: 'neutrol', recipe: 7, trials: 1, met: 1, best_28d: '52.80', typical_dosage: '0.90', matches: [match] }] }
     throw new Error(`unexpected ${path}`)
   })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
   await render(<QueryClientProvider client={qc}><SearchScreen /></QueryClientProvider>)
-  expect(mockApi).not.toHaveBeenCalled()
-  await fireEvent.press(screen.getByRole('button', { name: 'List every product' }))
+  expect(screen.getByText(/^Select at least one criterion to see products/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'List every product' })).toBeNull()
+  expect(mockApi).not.toHaveBeenCalledWith('/search/', expect.anything())
+  await fireEvent.press(screen.getByRole('button', { name: 'Edit criteria' }))
+  await fireEvent.press(await screen.findByRole('button', { name: 'Requirement type: Any requirement type' }))
+  await fireEvent.press(screen.getByText('Flow'))
+  await fireEvent.press(screen.getByRole('button', { name: 'Search products' }))
   expect(await screen.findByText('Trial outside your projects')).toBeTruthy()
-  expect(mockApi).toHaveBeenCalledWith('/search/', { method: 'POST', body: {} })
-  expect(screen.getByText(/no criteria, every product listed/)).toBeTruthy()
+  expect(mockApi).toHaveBeenCalledWith('/search/', { method: 'POST', body: { requirement_type: 'flow' } })
+  expect(screen.getByText(/1 criterion applied/)).toBeTruthy()
   qc.clear()
 })
 
