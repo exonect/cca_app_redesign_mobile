@@ -16,7 +16,9 @@ import { SieveSection } from './SieveSection'
 import { REQUIREMENT_TYPES } from '@/shared/workability'
 
 type Props = {
-  open: boolean; initial: Criteria; onClose: () => void; onApply: (c: Criteria) => void
+  open: boolean; initial: Criteria; onClose: () => void
+  /** `cleared`: Clear criteria was pressed, so the project the criteria were filled from no longer applies. */
+  onApply: (c: Criteria, cleared?: boolean) => void
   /** A refused search (400), laid on the inputs it is about. */
   serverErrors?: ServerErrors
 }
@@ -27,6 +29,7 @@ export function CriteriaSheet(props: Props) {
 }
 
 function Body_({ open, initial, onClose, onApply, serverErrors }: Props) {
+  const [cleared, setCleared] = useState(false)  // Clear criteria also drops the project (UAT, 3 Dec 2026)
   const [c, setC] = useState<Criteria>(initial)
   const [errors, setErrors] = useState<Errors>(serverErrors?.fields ?? {})
   const [gradingErrors, setGradingErrors] = useState<Record<string, string>>(serverErrors?.grading ?? {})
@@ -41,7 +44,7 @@ function Body_({ open, initial, onClose, onApply, serverErrors }: Props) {
     setErrors(e)
     setGradingErrors({})
     setOther([])
-    if (!Object.values(e).some(Boolean)) onApply(c)
+    if (!Object.values(e).some(Boolean)) onApply(c, cleared)
   }
   const slumpN = Number(c.slump)
   const slumpHint = c.slump.trim() && Number.isFinite(slumpN) && c.retention_minutes !== ''
@@ -54,7 +57,7 @@ function Body_({ open, initial, onClose, onApply, serverErrors }: Props) {
   return (
     <Sheet open={open} onClose={onClose} title="Criteria" tall
       footer={<>
-        <Button title="Clear criteria" variant="tertiary" onPress={() => { setC(emptyCriteria()); setErrors({}); setGradingErrors({}); setOther([]) }} />
+        <Button title="Clear criteria" variant="tertiary" onPress={() => { setC(emptyCriteria()); setErrors({}); setGradingErrors({}); setOther([]); setCleared(true) }} />
         <Button title="Search products" variant="primary" onPress={apply} />
       </>}>
       <Small>Leave a field blank to ignore it. Every criterion you set must match.</Small>

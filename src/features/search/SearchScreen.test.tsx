@@ -367,6 +367,12 @@ describe('fill from a project (UAT, 2 Dec 2026: status in the picker, where its 
     expect(screen.getByText('Trial in progress, 1 trial')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: /^RMC, .*Nagpur/ }))
     expect(await screen.findByText(/^None of this project's trials can be found yet; search skips its 1 trial in progress with no conclusion yet/)).toBeTruthy()
+    // Clear criteria drops the project too (UAT, 3 Dec 2026).
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit criteria' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear criteria' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Search products' }))
+    expect(await screen.findByRole('button', { name: 'Choose a project to search for' })).toBeTruthy()
+    expect(screen.queryByText(/None of this project's trials/)).toBeNull()
     qc.clear()
   })
 })

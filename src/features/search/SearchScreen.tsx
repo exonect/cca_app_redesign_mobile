@@ -145,7 +145,7 @@ export function SearchScreen() {
 
       <ProjectPickerSheet open={picking} onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); prefill.mutate(p) }} />
       <CriteriaSheet open={editing} initial={criteria} serverErrors={refused} onClose={() => setEditing(false)}
-        onApply={(c) => { setCriteria(c); setEditing(false); setAllChips(false) }} />
+        onApply={(c, cleared) => { if (cleared) { setProject(null); setOwn(undefined) } setCriteria(c); setEditing(false); setAllChips(false) }} />
     </View>
   )
 }
