@@ -121,3 +121,15 @@ describe('attachments and signatures', () => {
     expect(strokePath([[5, 5]])).toBe('M5 5 l0.1 0')
   })
 })
+
+describe('outcomeGuide (UAT, 21 Dec 2026)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { outcomeGuide } = require('./ConclusionStep') as typeof import('./ConclusionStep')
+  const c = (key: string, label: string, status: 'met' | 'not_met' | 'pending') => ({ key, label, target: '', achieved: null, status })
+  it('reads the requirement check in one line', () => {
+    expect(outcomeGuide([])).toMatch(/sets no targets/)
+    expect(outcomeGuide([c('wc', 'Free W/C', 'met'), c('slump', 'Slump at 2 h', 'not_met')])).toBe('The check above shows slump at 2 h not met, which points to below expectation.')
+    expect(outcomeGuide([c('strength', 'Strength at 28 days', 'pending')])).toMatch(/^Everything measured so far is met; strength at 28 days is still to come\./)
+    expect(outcomeGuide([c('wc', 'Free W/C', 'met')])).toBe('The check above shows every requirement met.')
+  })
+})

@@ -107,7 +107,7 @@ it('keeps cube results on the phone, says so, and marks the trial not synced yet
 
 it('explains that closing needs a connection', async () => {
   await open(5)
-  expect(await screen.findByText('Closing needs a connection. Everything else on this trial can be saved offline.')).toBeTruthy()
+  expect(await screen.findByText('Saving the outcome and closing need a connection. Everything else on this trial can be saved offline.')).toBeTruthy()
   await fireEvent.press(screen.getByRole('radio', { name: 'Met expectation' }))
   await fireEvent.press(screen.getByRole('button', { name: 'Close trial' }))
   expect(await screen.findByText(CLOSE_OFFLINE)).toBeTruthy()

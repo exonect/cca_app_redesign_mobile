@@ -153,9 +153,12 @@ export function ConclusionStep({ readOnly, banners }: { readOnly: boolean; banne
   ) : trial.actions.start ? (
     <StepFooter><Button variant="primary" title="Start trial" onPress={startTrial} busy={starting} style={{ flex: 1 }} /></StepFooter>
   ) : closing ? (
+    // The two ways to finish, side by side (UAT, 21 Dec 2026).
     <StepFooter note={online
-      ? 'Locks the trial and moves the project to Trials closed if this is the last open trial.'
-      : 'Closing needs a connection. Everything else on this trial can be saved offline.'}>
+      ? (savingOpen ? 'Save keeps the trial open for more cube results. Close trial locks it and notifies the Sales Person and Sales Admins.'
+        : 'Close trial locks it and notifies the Sales Person and Sales Admins.')
+      : 'Saving the outcome and closing need a connection. Everything else on this trial can be saved offline.'}>
+      {savingOpen ? <Button title="Save without closing" onPress={() => { void saveConclusion() }} busy={revise.isPending} disabled={saving} style={{ flex: 1 }} /> : null}
       <Button variant="primary" title="Close trial" onPress={() => { void closeTrial(false) }} busy={close.isPending} disabled={saving} style={{ flex: 1 }} />
     </StepFooter>
   ) : !readOnly ? (
@@ -206,7 +209,8 @@ export function ConclusionStep({ readOnly, banners }: { readOnly: boolean; banne
         </Section>
       ) : (
         <View accessibilityRole="radiogroup" accessibilityLabel={trial.status === 'closed' ? 'Trial conclusion, required' : 'Trial conclusion, required to close'} style={{ gap: 8 }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.ink }}>Trial conclusion</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.ink }}>Did the trial meet the customer requirement?</Text>
+          <Small>{outcomeGuide(checks)}</Small>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <RadioCard title="Met expectation" body="Can be offered to the customer." selected={outcome === 'met'} disabled={!choosing}
               invalid={!!outcomeError} onPress={() => { setOutcome('met'); setOutcomeError(null) }} />
@@ -218,16 +222,13 @@ export function ConclusionStep({ readOnly, banners }: { readOnly: boolean; banne
         </View>
       )}
 
-      <Field label="Remarks" error={errors.remarks} hint={`${form.remarks.length} of ${REMARKS_MAX} characters`}>
+      <Field label="Remarks" error={errors.remarks} hint={`Say what was observed, and which requirement was missed if any. ${form.remarks.length} of ${REMARKS_MAX} characters.`}>
         <TextField accessibilityLabel="Remarks" multiline numberOfLines={3} maxLength={REMARKS_MAX} value={form.remarks} editable={!readOnly || closing || revising}
           invalid={!!errors.remarks} onChangeText={(v) => setForm((f) => ({ ...f, remarks: v }))}
           style={{ minHeight: 72, textAlignVertical: 'top', fontFamily: font.regular }} />
       </Field>
       {savingOpen ? (
-        <View style={{ gap: 6 }}>
-          <Button title="Save conclusion" busy={revise.isPending} onPress={saveConclusion} style={{ alignSelf: 'flex-start', flexGrow: 0 }} />
-          <Small>{`${trial.outcome ? `Saved as ${trial.outcome_label.toLowerCase()}. ` : 'Not saved yet. '}Saves the conclusion and remarks; lists show it straight away. The trial stays open until it is closed.`}</Small>
-        </View>
+        <Small>{`${trial.outcome ? `Saved as ${trial.outcome_label.toLowerCase()}. ` : 'Not saved yet. '}Save without closing keeps the trial open; lists show the outcome straight away, and you can change it.`}</Small>
       ) : null}
 
       <Section title="Signatures">
@@ -248,6 +249,16 @@ export function ConclusionStep({ readOnly, banners }: { readOnly: boolean; banne
       </ScrollView>
     </Screen>
   )
+}
+
+/** One line under the question, read from the requirement check above (UAT, 21 Dec 2026; as the web). */
+export function outcomeGuide(checks: Trial['results']['checks']): string {
+  const missed = checks.filter((c) => c.status === 'not_met').map((c) => c.label.toLowerCase())
+  const waiting = checks.filter((c) => c.status === 'pending').map((c) => c.label.toLowerCase())
+  if (!checks.length) return 'The project sets no targets to check against, so decide from the results and your observations.'
+  if (missed.length) return `The check above shows ${missed.join(', ')} not met, which points to below expectation.`
+  if (waiting.length) return `Everything measured so far is met; ${waiting.join(', ')} is still to come. You can save the outcome now and close once it is in.`
+  return 'The check above shows every requirement met.'
 }
 
 function CheckIcon({ status }: { status: 'met' | 'not_met' | 'pending' }) {

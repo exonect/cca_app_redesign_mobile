@@ -369,10 +369,12 @@ describe('closing', () => {
     expect(await screen.findByText(/^Not saved yet\./, {}, { timeout: 5000 })).toBeTruthy()
     await fireEvent.press(screen.getByRole('radio', { name: 'Met expectation' }))
     await fireEvent.changeText(screen.getByLabelText('Remarks'), 'Good 7 day')
-    await fireEvent.press(screen.getByRole('button', { name: 'Save conclusion' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Save without closing' }))
     await waitFor(() => expect(bodies).toEqual([{ outcome: 'met', remarks: 'Good 7 day' }]), { timeout: 5000 })
     expect(await screen.findByText('Conclusion saved: met expectation. The trial stays open until it is closed.', {}, { timeout: 5000 })).toBeTruthy()
     expect(await screen.findByText(/^Saved as met expectation\./, {}, { timeout: 5000 })).toBeTruthy()
+    // The question says what the requirement check points to (UAT, 21 Dec 2026).
+    expect(screen.getByText('Did the trial meet the customer requirement?')).toBeTruthy()
   })
 
   it('keeps the Sales Person signatory from the project and read only (T-62)', async () => {
