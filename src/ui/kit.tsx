@@ -119,32 +119,65 @@ export function NumberField(props: TextInputProps & { unit?: string; invalid?: b
   return <TextField keyboardType="decimal-pad" inputMode="decimal" {...props} style={[{ textAlign: 'right' }, props.style]} />
 }
 
-/** Opens a full screen list to choose one value. */
-export function Picker<T extends string | number>({ label, value, options, onChange, placeholder = 'Choose', invalid, disabled }: {
-  label: string; value: T | null | undefined; options: { value: T; label: string }[]; onChange: (v: T | null) => void
+export type PickerOption<T> = { value: T; label: string; detail?: string }
+
+/**
+ * Opens a full screen list to choose one value. With `search`, the list has a search box and
+ * `search(query)` gives the matching options in order (the trial's admixture products, UAT, 21 Dec
+ * 2026); `detail` shows a second line under a value, and on the field once it is chosen.
+ */
+export function Picker<T extends string | number>({ label, value, options, onChange, placeholder = 'Choose', invalid, disabled, search, searchPlaceholder = 'Search', emptyText, clearLabel }: {
+  label: string; value: T | null | undefined; options: PickerOption<T>[]; onChange: (v: T | null) => void
   placeholder?: string; invalid?: boolean; disabled?: boolean
+  search?: (query: string) => PickerOption<T>[]; searchPlaceholder?: string
+  /** Shown when nothing matches the search. */
+  emptyText?: (query: string) => string
+  /** Offer a button that clears the choice (an optional field). */
+  clearLabel?: string
 }) {
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const current = options.find((o) => o.value === value)
+  const shown = search && query.trim() ? search(query) : options
+  const close = () => { setOpen(false); setQuery('') }
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${current?.label ?? 'not chosen'}`} disabled={disabled}
-        onPress={() => setOpen(true)} style={[s.input, invalid && s.inputInvalid, disabled && { backgroundColor: color.head }]}>
-        <Text style={[s.inputText, !current && { color: color.muted }]} numberOfLines={1}>{current?.label ?? placeholder}</Text>
+        accessibilityHint={search ? 'Opens a searchable list' : undefined}
+        onPress={() => setOpen(true)} style={[s.input, invalid && s.inputInvalid, disabled && { backgroundColor: color.head }, current?.detail ? { paddingVertical: 6 } : null]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.inputText, !current && { color: color.muted }]} numberOfLines={1}>{current?.label ?? placeholder}</Text>
+          {current?.detail ? <Small numberOfLines={1}>{current.detail}</Small> : null}
+        </View>
         <Text style={s.muted}>⌄</Text>
       </Pressable>
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} animationType="slide" onRequestClose={close}>
         <SafeAreaView style={{ flex: 1, backgroundColor: color.surface }}>
           <Row style={{ padding: 16, borderBottomWidth: 1, borderColor: color.divider }}>
             <H2 style={{ flex: 1 }}>{label}</H2>
-            <Button title="Close" variant="tertiary" onPress={() => setOpen(false)} />
+            {clearLabel && value !== null && value !== undefined
+              ? <Button title={clearLabel} variant="tertiary" onPress={() => { onChange(null); close() }} /> : null}
+            <Button title="Close" variant="tertiary" onPress={close} />
           </Row>
-          <FlatList data={options} keyExtractor={(o) => String(o.value)}
-            ListEmptyComponent={<EmptyState title="No values yet" body="An Admin can add them in Master data." />}
+          {search ? (
+            <View style={{ padding: 16, paddingBottom: 8, gap: 6 }}>
+              <TextField accessibilityLabel={`Search ${label}`} placeholder={searchPlaceholder} value={query} onChangeText={setQuery}
+                autoCorrect={false} autoCapitalize="none" clearButtonMode="while-editing" returnKeyType="search" />
+              <Small>{query.trim() ? `${shown.length} of ${options.length} match` : `${options.length} to choose from`}</Small>
+            </View>
+          ) : null}
+          <FlatList data={shown} keyExtractor={(o) => String(o.value)} keyboardShouldPersistTaps="handled" initialNumToRender={30}
+            ListEmptyComponent={options.length && query.trim()
+              ? <View style={{ padding: 16 }}><Body>{emptyText ? emptyText(query) : `Nothing matches "${query}".`}</Body></View>
+              : <EmptyState title="No values yet" body="An Admin can add them in Master data." />}
             renderItem={({ item }) => (
-              <Pressable accessibilityRole="button" accessibilityState={{ selected: item.value === value }}
-                onPress={() => { onChange(item.value); setOpen(false) }} style={s.option}>
-                <Body style={{ flex: 1, fontFamily: item.value === value ? font.semibold : font.regular }}>{item.label}</Body>
+              <Pressable accessibilityRole="button" accessibilityLabel={item.detail ? `${item.label}, ${item.detail}` : item.label}
+                accessibilityState={{ selected: item.value === value }}
+                onPress={() => { onChange(item.value); close() }} style={s.option}>
+                <View style={{ flex: 1 }}>
+                  <Body style={{ fontFamily: item.value === value ? font.semibold : font.regular }}>{item.label}</Body>
+                  {item.detail ? <Small>{item.detail}</Small> : null}
+                </View>
                 {item.value === value ? <Text style={{ color: color.action }}>✓</Text> : null}
               </Pressable>
             )} />

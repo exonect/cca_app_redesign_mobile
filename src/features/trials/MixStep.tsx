@@ -10,6 +10,7 @@ import { toOptions, useLookups, useProducts } from '@/api/hooks'
 import { useAuth } from '@/auth/AuthProvider'
 import { admixtureQty, AGGREGATES, cementitious, f2, isMineral, MATERIAL_LABEL, materialLabel, mineralKey, mix, n, type MixLine } from '@/shared/calc'
 import { trialNumberFilter } from '@/shared/inputFilters'
+import { matchProducts, productDetail } from '@/shared/matchOptions'
 import type { Lookup, Trial } from '@/shared/types'
 import { Banner, Field, Picker, Screen, Small, TextField } from '@/ui/kit'
 import { color, font, TOUCH } from '@/ui/theme'
@@ -119,10 +120,16 @@ export function MixStep({ readOnly, banners }: { readOnly: boolean; banners: Rea
 
   // A product put on hold after it was chosen stays selectable on this trial.
   const productOptions = (current: string, saved: Trial['admixture_1']) => {
-    const list = (products.data ?? []).map((p) => ({ value: p.id, label: p.label }))
+    const list = (products.data ?? []).map((p) => ({ value: p.id, label: p.label, detail: productDetail(p) }))
     return current && saved && String(saved.id) === current && !list.some((p) => String(p.value) === current)
-      ? [{ value: saved.id, label: `${saved.value} (on hold)` }, ...list] : list
+      ? [{ value: saved.id, label: `${saved.value} (on hold)`, detail: '' }, ...list] : list
   }
+  // Type to find a product (UAT, 21 Dec 2026): by name with or without spaces, lab formulation, location, customer or SFDC.
+  const searchProducts = (current: string, saved: Trial['admixture_1']) => (query: string) => {
+    const order = matchProducts(products.data ?? [], query).map((p) => p.id)
+    return productOptions(current, saved).filter((o) => order.includes(o.value)).sort((a, b) => order.indexOf(a.value) - order.indexOf(b.value))
+  }
+  const noProduct = (q: string) => `No active recipe matches "${q}". Check the spelling, or search by lab formulation, location or customer.`
   const productLabel = (id: string) => [...(products.data ?? []).map((p) => ({ id: p.id, label: p.label })),
     ...[trial.admixture_1, trial.admixture_2].flatMap((x) => (x ? [{ id: x.id, label: x.value }] : []))].find((p) => String(p.id) === id)?.label ?? ''
   const gradeOptions = toOptions(grades.data)
@@ -146,6 +153,7 @@ export function MixStep({ readOnly, banners }: { readOnly: boolean; banners: Rea
         <Field label="Product" error={err('admixture_1')} hint={products.isError ? 'The product list could not be loaded. Go back and open the trial again.' : 'Active recipes only'}>
           <Picker label="Product" placeholder="Choose product" value={form.admixture_1 ? Number(form.admixture_1) : null}
             options={productOptions(form.admixture_1, trial.admixture_1)} disabled={readOnly} invalid={!!err('admixture_1')}
+            search={searchProducts(form.admixture_1, trial.admixture_1)} searchPlaceholder="Product, lab formulation, location or customer" emptyText={noProduct}
             onChange={(v) => set('admixture_1', v === null ? '' : String(v))} />
         </Field>
         {!readOnly && hasRole('AD', 'CT') ? (
@@ -173,6 +181,8 @@ export function MixStep({ readOnly, banners }: { readOnly: boolean; banners: Rea
             <Field label="Second product, optional" error={err('admixture_2')}>
               <Picker label="Second product" placeholder="None" value={form.admixture_2 ? Number(form.admixture_2) : null}
                 options={productOptions(form.admixture_2, trial.admixture_2)} disabled={readOnly} invalid={!!err('admixture_2')}
+                search={searchProducts(form.admixture_2, trial.admixture_2)} searchPlaceholder="Product, lab formulation, location or customer"
+                emptyText={noProduct} clearLabel="None"
                 onChange={(v) => set('admixture_2', v === null ? '' : String(v))} />
             </Field>
             <Field label="Second product dosage" error={err('dosage_2')}>

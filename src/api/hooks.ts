@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import type { ProductOption } from '@/shared/matchOptions'
 import type { Lookup, Recipe, User } from '@/shared/types'
 
 import { api } from './client'
@@ -13,7 +14,7 @@ export const lookupsQuery = (category: string, parent?: number | null) => ({
 
 export const productsQuery = () => ({
   queryKey: ['recipes', 'products'] as const,
-  queryFn: () => api<{ id: number; label: string; family: Recipe['family'] }[]>('/recipes/products/'),
+  queryFn: () => api<(ProductOption & { family: Recipe['family'] })[]>('/recipes/products/'),
   staleTime: 5 * 60_000,
 })
 
