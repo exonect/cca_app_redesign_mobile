@@ -18,7 +18,7 @@ export const LIST_KEYS = [
   'fine_aggregate_source', 'coarse_aggregate_source',
 ] as const
 /** `sieve` holds the sieve analysis table as JSON text (see SieveInput), as on the web. */
-export const TEXT_KEYS = ['wc', 'wc_corrected', 'cementitious', 'sand_type', 'requirement_type', 'slump', 'retention_minutes', 'strength_age', 'strength', 'family', 'sieve'] as const
+export const TEXT_KEYS = ['product', 'wc', 'wc_corrected', 'cementitious', 'sand_type', 'requirement_type', 'slump', 'retention_minutes', 'strength_age', 'strength', 'family', 'sieve'] as const
 
 type ListKey = (typeof LIST_KEYS)[number]
 type TextKey = (typeof TEXT_KEYS)[number]
@@ -96,6 +96,7 @@ export function numberError(text: string): string | undefined {
 /** The POST /search/ body: only criteria that will actually filter. */
 export function toRequest(c: Criteria): SearchRequest {
   const out: SearchRequest = {}
+  if (c.product.trim()) out.product = c.product.trim()
   for (const k of LIST_KEYS) if (c[k].length) out[k] = [...c[k]]
   const wc = splitNumbers(c.wc)
   if (wc.length) out.wc = wc
@@ -142,6 +143,20 @@ export function fromServer(raw: Record<string, unknown>): Criteria {
   return c
 }
 
+/** One way to widen a search that found little: the server's criterion to drop, what it would find without it. */
+export type Relax = { criterion: string; label: string; remove: string[]; products: number; new_products: number; trials: number }
+
+/** The criteria without what a Relax suggestion removes (server keys: grading is the sieve table here). */
+export function withoutCriterion(c: Criteria, remove: string[]): Criteria {
+  const next = { ...c }
+  for (const k of remove) {
+    if (k === 'grading') next.sieve = ''
+    else if ((LIST_KEYS as readonly string[]).includes(k)) next[k as ListKey] = []
+    else if ((TEXT_KEYS as readonly string[]).includes(k)) next[k as TextKey] = ''
+  }
+  return next
+}
+
 const fmt = (x: number, digits: number) => (digits ? x.toFixed(digits).replace(/\.?0+$/, '') : x.toFixed(0))
 
 /** Plain language for what a numeric criterion matches. */
@@ -163,6 +178,7 @@ export function validate(c: Criteria): Errors {
     const msg = numberError(c[k])
     if (msg) e[k] = msg
   }
+  if (c.product.trim().length > 100) e.product = 'Type up to 100 characters of a product or lab formulation name.'
   const corrected = c.wc_corrected.trim()
   if (corrected && (!NUMBER.test(corrected) || Number(corrected) < 0 || Number(corrected) > 5)) e.wc_corrected = 'Choose a W/C ratio from the list.'
   const slump = c.slump.trim()
@@ -239,6 +255,7 @@ const ageShort = (age: string) => (AGES[age]?.[0] ?? age).replace(/ days?$/, ' d
 export function criteriaChips(c: Criteria): { text: string; label: string }[] {
   const chips: { text: string; label: string }[] = []
   const add = (text: string, label: string) => chips.push({ text, label })
+  if (c.product.trim()) add(c.product.trim(), `product or formulation, ${c.product.trim()}`)
   if (c.grade_of_concrete.length) add(c.grade_of_concrete.join(', '), `grade of concrete, ${c.grade_of_concrete.join(' or ')}`)
   if (c.cement_grade.length) add(c.cement_grade.join(', '), `cement grade, ${c.cement_grade.join(' or ')}`)
   if (c.cement_brand.length) add(c.cement_brand.join(', '), `cement brand, ${c.cement_brand.join(' or ')}`)
@@ -289,7 +306,7 @@ export type OwnTrials = { in_search: number; in_progress: number; below: number;
 export function ownTrialsNote(t?: OwnTrials): string {
   if (!t) return ''
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`
-  const from = t.filled_from ? ` W/C, cementitious, slump and strength come from its trial ${t.filled_from}, so its product shows when the rest matches.` : ''
+  const from = t.filled_from ? ` W/C, cementitious, slump, strength, mineral admixtures and sand type come from its trial ${t.filled_from}, so its product shows when the rest matches.` : ''
   const out: string[] = []
   if (t.in_progress) out.push(`${n(t.in_progress, 'trial')} in progress with no conclusion yet`)
   if (t.below) out.push(`${n(t.below, 'trial')} below expectation`)

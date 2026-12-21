@@ -377,3 +377,31 @@ describe('fill from a project (UAT, 2 Dec 2026: status in the picker, where its 
   })
 })
 
+
+describe('product or formulation, and one tap widening (UAT, 21 Dec 2026)', () => {
+  beforeEach(() => mockApi.mockReset())
+  const group = { product: 'Neutrol 585 V2', family: 'neutrol', recipe: 7, trials: 1, met: 1, best_28d: '52.80', typical_dosage: '0.90', matches: [match] }
+
+  it('searches by product or formulation, then names the criterion ruling everything out and removes it', async () => {
+    const relax = [{ criterion: 'requirement_type', label: 'Requirement type', remove: ['requirement_type'], products: 1, new_products: 1, trials: 1 }]
+    mockApi.mockImplementation(async (path: string, opts?: { body?: Record<string, unknown> }) => {
+      if (path === '/lookups/') return []
+      if (path !== '/search/') throw new Error(`unexpected ${path}`)
+      return opts?.body?.requirement_type ? { criteria: {}, products: 0, trials: 0, results: [], relax } : { criteria: {}, products: 1, trials: 1, results: [group] }
+    })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+    await render(<QueryClientProvider client={qc}><SearchScreen /></QueryClientProvider>)
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit criteria' }))
+    await fireEvent.changeText(screen.getByLabelText('Product or formulation'), 'neutrol 585')
+    await fireEvent.press(await screen.findByRole('button', { name: 'Requirement type: Any requirement type' }))
+    await fireEvent.press(screen.getByText('Flow'))
+    await fireEvent.press(screen.getByRole('button', { name: 'Search products' }))
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/search/', { method: 'POST', body: { product: 'neutrol 585', requirement_type: 'flow' } }))
+    expect(await screen.findByText('No past trials match all of these criteria')).toBeTruthy()
+    expect(screen.getByText('neutrol 585')).toBeTruthy()  // the criteria chip
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Requirement type, finds 1 product from 1 trial' }))
+    await waitFor(() => expect(mockApi).toHaveBeenLastCalledWith('/search/', { method: 'POST', body: { product: 'neutrol 585' } }))
+    expect(await screen.findByText('Neutrol 585 V2')).toBeTruthy()
+    qc.clear()
+  })
+})

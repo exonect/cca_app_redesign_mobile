@@ -372,7 +372,7 @@ describe('closing', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save conclusion' }))
     await waitFor(() => expect(bodies).toEqual([{ outcome: 'met', remarks: 'Good 7 day' }]), { timeout: 5000 })
     expect(await screen.findByText('Conclusion saved: met expectation. The trial stays open until it is closed.', {}, { timeout: 5000 })).toBeTruthy()
-    expect(screen.getByText(/^Saved as met expectation\./)).toBeTruthy()
+    expect(await screen.findByText(/^Saved as met expectation\./, {}, { timeout: 5000 })).toBeTruthy()
   })
 
   it('keeps the Sales Person signatory from the project and read only (T-62)', async () => {

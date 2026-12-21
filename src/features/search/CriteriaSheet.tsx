@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native'
 
 import { useLookups } from '@/api/hooks'
 import { mineralKey } from '@/shared/calc'
-import { Banner, Button, Chips, Field, H2, MultiPicker, Picker, Small } from '@/ui/kit'
+import { Banner, Button, Chips, Field, H2, MultiPicker, Picker, Small, TextField } from '@/ui/kit'
 import { color, font } from '@/ui/theme'
 
 import { Sheet } from '@/features/projects/Sheet'
@@ -64,6 +64,15 @@ function Body_({ open, initial, onClose, onApply, serverErrors }: Props) {
       {errorCount ? <Banner tone="error">{errorCount === 1 ? '1 criterion needs' : `${errorCount} criteria need`} attention.</Banner> : null}
       {other.map((m) => <Banner key={m} tone="error">{m}</Banner>)}
 
+      <Group title="Product">
+        <Field label="Product or formulation" error={errors.product}
+          hint="Past trials that used it. Type part of a name or lab formulation, for example neutrol 585.">
+          <TextField accessibilityLabel="Product or formulation" placeholder="Any product" value={c.product} invalid={!!errors.product}
+            autoCorrect={false} autoCapitalize="none" clearButtonMode="while-editing" onChangeText={(v) => set('product', v)} />
+        </Field>
+        <Chips label="Product family" single options={FAMILIES} value={[c.family]} onChange={(v) => set('family', v[0] ?? '')} />
+      </Group>
+
       <Group title="Cement">
         <LookupMulti category="cement_brand" label="Cement brand" noun="cement brand" value={c.cement_brand} error={errors.cement_brand} onChange={(v) => set('cement_brand', v)} />
         <LookupMulti category="cement_grade" label="Cement grade" noun="cement grade" value={c.cement_grade} error={errors.cement_grade} onChange={(v) => set('cement_grade', v)} />
@@ -121,10 +130,6 @@ function Body_({ open, initial, onClose, onApply, serverErrors }: Props) {
         </Field>
         <StrengthPicker value={splitNumbers(c.strength)} error={errors.strength} onChange={(v) => set('strength', v.join(', '))} />
         <Small>{strengthHint && ageLabel ? `Matches average ${ageLabel} strength of ${strengthHint}.` : 'Choose an age and one or more strengths. Both are needed.'}</Small>
-      </Group>
-
-      <Group title="Product family">
-        <Chips label="Product family" single options={FAMILIES} value={[c.family]} onChange={(v) => set('family', v[0] ?? '')} />
       </Group>
 
       <SieveSection value={c.sieve} error={errors.sieve} serverGrading={gradingErrors} onChange={(v) => set('sieve', v)} />

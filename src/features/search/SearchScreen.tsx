@@ -16,10 +16,10 @@ import { projectPlace } from '@/features/projects/ProjectCard'
 import { Sheet } from '@/features/projects/Sheet'
 import { TabHeader } from '@/features/projects/TabHeader'
 
-import { countCriteria, criteriaChips, emptyCriteria, fromServer, mapServerErrors, ownTrialsNote, toRequest, type Criteria, type OwnTrials } from './criteria'
+import { countCriteria, criteriaChips, emptyCriteria, fromServer, mapServerErrors, ownTrialsNote, toRequest, withoutCriterion, type Criteria, type OwnTrials, type Relax } from './criteria'
 import { CriteriaSheet } from './CriteriaSheet'
 
-type SearchResponse = { criteria: Record<string, unknown>; products: number; trials: number; results: SearchGroup[]; project_trials?: OwnTrials }
+type SearchResponse = { criteria: Record<string, unknown>; products: number; trials: number; results: SearchGroup[]; project_trials?: OwnTrials; relax?: Relax[] }
 const PREVIEW = 3
 const CHIP_LIMIT = 6
 
@@ -53,6 +53,9 @@ export function SearchScreen() {
   const shown = allChips ? chips : chips.slice(0, CHIP_LIMIT)
   const hidden = chips.length - shown.length
   const groups = search.data?.results ?? []
+  const relax = search.data?.relax ?? []
+  // One tap widening (UAT, 21 Dec 2026): drop the criterion the server names and search again.
+  const widen = (r: Relax) => { setCriteria((c) => withoutCriterion(c, r.remove)); setAllChips(false) }
 
   const header = (
     <View style={{ gap: 14 }}>
@@ -132,20 +135,56 @@ export function SearchScreen() {
                 </View>
               )
               : search.isError ? <ErrorState error={search.error} onRetry={() => search.refetch()} />
-                : (
+                : relax.length ? (
+                  <View style={{ gap: 10, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, borderRadius: radius.card, padding: 16 }}>
+                    <Strong style={{ fontSize: 17 }}>No past trials match all of these criteria</Strong>
+                    <Small>Every criterion must match. These are the ones ruling out trials on their own: remove one to see what it finds.</Small>
+                    <RelaxList items={relax} onPick={widen} />
+                    <Button title="Edit criteria" variant="tertiary" onPress={() => setEditing(true)} />
+                  </View>
+                ) : (
                   <EmptyState title="No past trials match all of these criteria"
                     body="Widen the search: remove the criteria you can live without, starting with sources and sand zone, or enter more than one value, for example W/C 0.38, 0.40."
                     action={<Button title="Edit criteria" onPress={() => setEditing(true)} />} />
                 )
         }
         ListFooterComponent={ran && groups.length ? (
-          <Small>Search covers trials that met expectation, in progress or closed, and imported history. A trial matches when every criterion you set falls inside its tolerance.</Small>
+          <View style={{ gap: 12 }}>
+            {relax.some((r) => r.new_products > 0) ? (
+              <View style={{ gap: 8, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line, borderRadius: radius.card, padding: 16 }}>
+                <Strong>Find more products</Strong>
+                <Small>Each of these criteria rules out other products on its own.</Small>
+                <RelaxList items={relax.filter((r) => r.new_products > 0)} onPick={widen} more />
+              </View>
+            ) : null}
+            <Small>Search covers trials that met expectation, in progress or closed, and imported history. A trial matches when every criterion you set falls inside its tolerance.</Small>
+          </View>
         ) : undefined}
       />
 
       <ProjectPickerSheet open={picking} onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); prefill.mutate(p) }} />
       <CriteriaSheet open={editing} initial={criteria} serverErrors={refused} onClose={() => setEditing(false)}
         onApply={(c, cleared) => { if (cleared) { setProject(null); setOwn(undefined) } setCriteria(c); setEditing(false); setAllChips(false) }} />
+    </View>
+  )
+}
+
+/** Criteria that alone rule out trials, as one tap "remove and search again" buttons. */
+function RelaxList({ items, onPick, more }: { items: Relax[]; onPick: (r: Relax) => void; more?: boolean }) {
+  return (
+    <View style={{ gap: 8 }}>
+      {items.map((r) => {
+        const what = more ? `${plural(r.new_products, 'more product')}, ${plural(r.trials, 'trial')} in all`
+          : `finds ${plural(r.products, 'product')} from ${plural(r.trials, 'trial')}`
+        return (
+          <Pressable key={r.criterion} accessibilityRole="button" accessibilityLabel={`Remove ${r.label}, ${what}`} onPress={() => onPick(r)}
+            style={({ pressed }) => ({ minHeight: 52, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: color.field,
+              backgroundColor: pressed ? color.head : color.surface, justifyContent: 'center', gap: 2 })}>
+            <Strong>{`Remove ${r.label}`}</Strong>
+            <Small>{what}</Small>
+          </Pressable>
+        )
+      })}
     </View>
   )
 }
