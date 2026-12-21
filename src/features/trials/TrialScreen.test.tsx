@@ -302,6 +302,31 @@ describe('closing', () => {
     expect(await screen.findByText('Trial closed. WEST202611471902-03, met expectation.')).toBeTruthy()
   })
 
+  it('saves instead of closing when no cube strength is entered, with a reminder (UAT, 21 Dec 2026)', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockClear()
+    const { ApiError } = jest.requireMock('@/api/client')
+    const bodies: Record<string, unknown>[] = []
+    const reminder = 'No cube strength has been entered yet. Close trial saves the trial and keeps it open; add the cube results, then close it.'
+    serve(makeTrial(), (path, opts) => {
+      if (path === '/trials/t-1/close-check/') return { warnings: [reminder], checks: [], has_cube_results: false }
+      if (path !== '/trials/t-1/close/') return undefined
+      bodies.push(opts!.body!)
+      throw new ApiError(409, 'no_cube_results', 'Trial saved, not closed: no cube strength has been entered yet. Add the cube results under Cube strength, then close the trial.')
+    })
+    await open(5)
+    await screen.findByText(new RegExp(`Before you close: ${reminder.slice(0, 40)}`))
+    await fireEvent.press(screen.getByRole('radio', { name: 'Met expectation' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Close trial' }))
+    // No "close anyway" question: sent once without confirm, and the reminder says why it is still open.
+    await waitFor(() => expect(alert).toHaveBeenCalled())
+    expect(bodies).toEqual([{ outcome: 'met', remarks: '' }])
+    const [title, message, buttons] = alert.mock.calls[0] as [string, string, { text: string; onPress?: () => void }[]]
+    expect(title).toBe('Trial saved, not closed')
+    expect(message).toContain('No cube strength has been entered yet, so the trial stays open.')
+    expect(buttons.map((b) => b.text)).toEqual(['OK', 'Go to cube strength'])
+    expect(screen.queryByText(/Trial closed\./)).toBeNull()
+  })
+
   it('asks "Close this trial?" when nothing is pending', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockClear()
     serve(makeTrial(), (path) => (path === '/trials/t-1/close/' ? closed() : undefined))

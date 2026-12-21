@@ -1,5 +1,6 @@
 /** Step 5, conclusion: requirement checks, Met / Below radio cards, remarks,
- * signatories with a signature pad each, then Close trial with the confirm_close dialog.
+ * signatories with a signature pad each, then Close trial with the confirm_close dialog. With no cube
+ * strength entered, Close trial saves the trial and keeps it open, with a reminder (UAT, 21 Dec 2026).
  * Photos and videos are added per reading time in Fresh concrete (UAT, 13 Nov 2026). */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type ReactNode } from 'react'
@@ -31,7 +32,7 @@ const REMARKS_MAX = LIMITS.remarks
 const SHOWN = ['remarks', ...SIGNATORIES.flatMap((s) => [s.name, s.sign])]
 
 export function ConclusionStep({ readOnly, banners }: { readOnly: boolean; banners: ReactNode }) {
-  const { trial, project, header, accept, saveAll, notify, dirty, saving, startTrial, starting } = useWorkspace()
+  const { trial, project, header, accept, saveAll, notify, dirty, saving, startTrial, starting, goTo } = useWorkspace()
   const { form, setForm, errors } = useStepForm<ConclusionForm>('conclusion', (t) => conclusionForm(t, project), conclusionPayload, conclusionProblems, SHOWN)
   const [outcome, setOutcome] = useState<Outcome>(trial.outcome)
   const [outcomeError, setOutcomeError] = useState<string | null>(null)
@@ -47,7 +48,7 @@ export function ConclusionStep({ readOnly, banners }: { readOnly: boolean; banne
 
   const check = useQuery({
     queryKey: ['trial', trial.id, 'close-check'],
-    queryFn: () => api<{ warnings: string[]; checks: Trial['results']['checks'] }>(`/trials/${trial.id}/close-check/`),
+    queryFn: () => api<{ warnings: string[]; checks: Trial['results']['checks']; has_cube_results?: boolean }>(`/trials/${trial.id}/close-check/`),
     // The server's checks only make sense once it has every change made on this phone.
     enabled: trial.status === 'in_progress' && synced,
   })
@@ -81,7 +82,8 @@ export function ConclusionStep({ readOnly, banners }: { readOnly: boolean; banne
       // Close is online only: it needs the server's checks and warnings, after this phone's changes have synced.
       const blocked = await readyToClose(trial.id)
       if (blocked) { notify({ tone: 'error', text: blocked }); return }
-      if (!confirmed) {
+      // No cube strength yet: no question to ask, the server saves the trial instead of closing it (no_cube_results).
+      if (!confirmed && check.data?.has_cube_results !== false) {
         // Legacy: closing always asks first, listing anything not measured yet.
         const warnings = check.data?.warnings ?? []
         const what = outcome === 'met' ? 'met expectation' : 'below expectation'
@@ -96,6 +98,14 @@ export function ConclusionStep({ readOnly, banners }: { readOnly: boolean; banne
       accept(t)
       notify({ tone: 'ok', text: `Trial closed. ${t.code ?? ''}, ${t.outcome_label.toLowerCase()}.`.replace(' ,', ',') })
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'no_cube_results') {
+        Alert.alert('Trial saved, not closed',
+          'No cube strength has been entered yet, so the trial stays open. Its conclusion and remarks are saved.\n\nAdd the cube results under Cube strength, then close the trial.',
+          [{ text: 'OK', style: 'cancel' }, { text: 'Go to cube strength', onPress: () => goTo(4) }])
+        try { accept(await api<Trial>(`/trials/${trial.id}/`)) } catch { /* the reminder stands; the next load shows the saved trial */ }
+        void check.refetch()
+        return
+      }
       if (e instanceof ApiError && e.code === 'confirm_close') {
         const warnings = check.data?.warnings?.length ? check.data.warnings : splitWarnings(e.message)
         Alert.alert('Close the trial anyway?',
