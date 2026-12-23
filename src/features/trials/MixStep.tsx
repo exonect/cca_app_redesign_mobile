@@ -79,6 +79,9 @@ export function MixStep({ readOnly, banners }: { readOnly: boolean; banners: Rea
   }
   const [open, setOpen] = useState<string | null>(null)
   const [second, setSecond] = useState(() => !!trial.admixture_2)
+  // No second product: its dosage and quantity go too, and its quantity cannot be typed (UAT, 23 Dec 2026).
+  const clearSecond = () => setForm((f) => ({ ...f, admixture_2: '', dosage_2: '',
+    materials: { ...f.materials, admixture_2: { ...f.materials.admixture_2, ssd: MIX_ZERO } } }))
   const products = useProducts()
   const grades = useLookups('grade_of_concrete')
   const mineralList = useLookups('mineral_admixture')
@@ -183,7 +186,7 @@ export function MixStep({ readOnly, banners }: { readOnly: boolean; banners: Rea
                 options={productOptions(form.admixture_2, trial.admixture_2)} disabled={readOnly} invalid={!!err('admixture_2')}
                 search={searchProducts(form.admixture_2, trial.admixture_2)} searchPlaceholder="Product, lab formulation, location or customer"
                 emptyText={noProduct} clearLabel="None"
-                onChange={(v) => set('admixture_2', v === null ? '' : String(v))} />
+                onChange={(v) => (v === null ? clearSecond() : set('admixture_2', String(v)))} />
             </Field>
             <Field label="Second product dosage" error={err('dosage_2')}>
               <TextField accessibilityLabel="Second product dosage, percent of binder" unit="%" keyboardType="decimal-pad" inputMode="decimal"
@@ -191,7 +194,7 @@ export function MixStep({ readOnly, banners }: { readOnly: boolean; banners: Rea
                 onChangeText={(v) => set('dosage_2', trialNumberFilter('dosage', v))} selectTextOnFocus onBlur={() => { if (form.dosage_2.trim() === '') set('dosage_2', MIX_ZERO) }} style={{ textAlign: 'right' }} />
             </Field>
             {!readOnly && (
-              <Pressable accessibilityRole="button" onPress={() => { setSecond(false); setForm((f) => ({ ...f, admixture_2: '', dosage_2: '' })) }} style={{ minHeight: TOUCH, justifyContent: 'center' }}>
+              <Pressable accessibilityRole="button" onPress={() => { setSecond(false); clearSecond() }} style={{ minHeight: TOUCH, justifyContent: 'center' }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: 15, color: color.link }}>Remove second product</Text>
               </Pressable>
             )}
@@ -265,10 +268,10 @@ export function MixStep({ readOnly, banners }: { readOnly: boolean; banners: Rea
                   {admix ? (
                     <>
                       <Labeled label="Quantity, kg/m³">
-                        <CellInput accessibilityLabel={`${name} quantity, kilograms per cubic metre`} value={entry.ssd} editable={!readOnly}
+                        <CellInput accessibilityLabel={`${name} quantity, kilograms per cubic metre`} value={entry.ssd} editable={!readOnly && (m !== 'admixture_2' || !!product)}
                           invalid={outOfRange(entry.ssd, LIMITS.ssd) || !!err(`materials.${m}.ssd`)} warn={!!warns[`materials.${m}.ssd`]} onChangeText={(v) => setMat(m, 'ssd', trialNumberFilter('ssd', v))} selectTextOnFocus onBlur={() => { if (entry.ssd.trim() === '') setMat(m, 'ssd', MIX_ZERO) }} />
                       </Labeled>
-                      <Small>{!product ? 'Choose a product above, then enter the quantity used.'
+                      <Small>{!product ? (m === 'admixture_2' ? 'No second product chosen. Add one above to enter its quantity.' : 'Choose a product above, then enter the quantity used.')
                         : suggested !== null ? `The dosage gives ${f2(suggested)} kg/m³ (dosage % of the binder). Enter the quantity used.`
                           : 'Enter the quantity used. A dosage above suggests one.'}</Small>
                     </>

@@ -263,6 +263,33 @@ describe('draft trial', () => {
     expect(await screen.findByText('New formulation chosen as the product. Save to keep it.')).toBeTruthy()
   })
 
+  it('takes the Admixture II quantity away with the second product, and locks it without one (UAT, 23 Dec 2026)', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const draft = makeTrial({ status: 'draft', code: null, actions: { edit: true, start: false, close: false, edit_cubes: true, delete: false, attach: true },
+      admixture_2: { id: 10, value: 'Ecomix 10 V1' }, dosage_2: '0.50', materials: { admixture_2: { ssd: '2.10' } } } as Partial<Trial>)
+    serve(draft, (path, opts) => {
+      if (path === '/trials/t-1/' && opts?.method === 'PATCH') { bodies.push(opts.body!); return draft }
+      return undefined
+    })
+    await open(2)
+    expect(await screen.findByRole('button', { name: /^Ecomix 10 V1, adjusted 2\.10/ })).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove second product' }))
+    expect(screen.queryByRole('button', { name: /^(Ecomix 10 V1|Admixture II), adjusted/ })).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    const body = bodies[0] as { admixture_2: unknown; dosage_2: unknown; materials: Record<string, unknown> }
+    expect([body.admixture_2, body.dosage_2, body.materials.admixture_2]).toEqual([null, null, undefined])
+  })
+
+  it('shows a quantity left without a second product as read only', async () => {
+    serve(makeTrial({ status: 'draft', code: null, actions: { edit: true, start: false, close: false, edit_cubes: true, delete: false, attach: true }, admixture_2: null,
+      materials: { admixture_2: { ssd: '2.10' } } } as Partial<Trial>))
+    await open(2)
+    await fireEvent.press(await screen.findByRole('button', { name: /^Admixture II, adjusted/ }))
+    expect(screen.getByLabelText('Admixture II quantity, kilograms per cubic metre').props.editable).toBe(false)
+    expect(screen.getByText('No second product chosen. Add one above to enter its quantity.')).toBeTruthy()
+  })
+
   it('hides New formulation from a Sales Person', async () => {
     mockRoles = ['SP']
     serve(makeTrial({ status: 'draft', code: null, actions: { edit: true, start: false, close: false, edit_cubes: true, delete: false, attach: true } }))
